@@ -1,15 +1,17 @@
 import React from 'react';
 import Select from 'react-select';
-import { categories } from '../data/categories';
 
 interface CategorySelectorProps {
     selectedCategories: string[];
     setSelectedCategories: (categories: string[]) => void;
+    /** Passed in rather than imported, so the adult category disappears with the gate. */
+    categories: string[];
 }
 
 const CategorySelector: React.FC<CategorySelectorProps> = ({
     selectedCategories,
-    setSelectedCategories
+    setSelectedCategories,
+    categories
 }) => {
     const options = categories.map(category => ({
         value: category,
@@ -18,10 +20,11 @@ const CategorySelector: React.FC<CategorySelectorProps> = ({
 
     return (
         <div className="mb-4">
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="category-select" className="block text-sm font-medium text-gray-700 mb-1">
                 Select Categories
             </label>
             <Select
+                inputId="category-select"
                 isMulti
                 options={options}
                 value={selectedCategories.map(c => ({ value: c, label: c }))}

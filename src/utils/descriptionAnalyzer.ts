@@ -1,95 +1,45 @@
-import { wordList } from '../data/wordList';
+import { TAG_BY_SEARCH, norm } from './tags';
 
-// Function to analyze text description and extract relevant keywords
-export const analyzeDescription = async (description: string): Promise<{
-    keywords: string[];
-    categories: string[];
-}> => {
-    const lowerDesc = description.toLowerCase();
-    const allKeywords = Object.entries(wordList).flatMap(
-        ([category, keywords]) => keywords.map(keyword => ({
-            category,
-            keyword,
-            // Remove any weight notation like (keyword:1.2)
-            cleanKeyword: keyword.replace(/\([^)]*\)/g, '').trim().toLowerCase()
-        }))
-    );
+/** The longest keyword in the corpus is five words, so nothing longer can match. */
+const MAX_NGRAM = 5;
 
-    // Find matching keywords
-    const matchedKeywords: string[] = [];
-    const matchedCategories = new Set<string>();
+/**
+ * Pull keywords out of a free-text description by looking up word runs in the tag
+ * index. Longest match at each position wins and consumes the words it matched, so
+ * "white hair" does not also yield "hair".
+ *
+ * Replaces substring containment, which fired `day` inside "friday" and `cap` inside
+ * "escape", and a paren-stripping regex that turned `nanashi \(nlo\)` into `nanashi \`
+ * so no parenthesised artist could ever match.
+ */
+export const analyzeDescription = (
+    description: string
+): { keywords: string[]; categories: string[] } => {
+    // Hyphens stay inside words so `half-body` survives to normalization, which is
+    // what turns it into `half body`.
+    const words = description.toLowerCase().split(/[^a-z0-9()\\-]+/).filter(Boolean);
 
-    // Check for direct keyword matches
-    allKeywords.forEach(({ category, keyword, cleanKeyword }) => {
-        // Check if the keyword is in the description
-        if (lowerDesc.includes(cleanKeyword)) {
-            matchedKeywords.push(keyword);
-            matchedCategories.add(category);
+    const keywords: string[] = [];
+    const seen = new Set<string>();
+    const categories = new Set<string>();
+
+    let i = 0;
+    while (i < words.length) {
+        let matched = 0;
+        for (let n = Math.min(MAX_NGRAM, words.length - i); n >= 1; n--) {
+            const hits = TAG_BY_SEARCH.get(norm(words.slice(i, i + n).join(' ')));
+            if (!hits) continue;
+            for (const tag of hits) {
+                if (seen.has(tag.id)) continue;
+                seen.add(tag.id);
+                keywords.push(tag.id);
+                for (const category of tag.categories) categories.add(category);
+            }
+            matched = n;
+            break;
         }
-    });
-
-    // Add basic character attributes based on description
-    if (lowerDesc.includes('character') || lowerDesc.includes('person')) {
-        if (lowerDesc.includes('male') || lowerDesc.includes('boy') || lowerDesc.includes('man')) {
-            matchedKeywords.push('1boy');
-            matchedCategories.add('Character Attributes');
-        }
-        if (lowerDesc.includes('female') || lowerDesc.includes('girl') || lowerDesc.includes('woman')) {
-            matchedKeywords.push('1girl');
-            matchedCategories.add('Character Attributes');
-        }
+        i += matched || 1;
     }
 
-    // Add hair color if mentioned
-    const hairColors = ['white hair', 'black hair', 'blue hair', 'red hair', 'pink hair', 'blonde hair', 'green hair', 'purple hair'];
-    hairColors.forEach(hairColor => {
-        if (lowerDesc.includes(hairColor)) {
-            matchedKeywords.push(hairColor);
-            matchedCategories.add('Physical Features');
-        }
-    });
-
-    // Add pose type if mentioned
-    if (lowerDesc.includes('half-body') || lowerDesc.includes('half body')) {
-        matchedKeywords.push('half body');
-        matchedCategories.add('Poses/Actions (SFW and NSFW)');
-    } else if (lowerDesc.includes('full-body') || lowerDesc.includes('full body')) {
-        matchedKeywords.push('full body');
-        matchedCategories.add('Poses/Actions (SFW and NSFW)');
-    } else if (lowerDesc.includes('portrait') || lowerDesc.includes('headshot')) {
-        matchedKeywords.push('portrait');
-        matchedCategories.add('Poses/Actions (SFW and NSFW)');
-    }
-
-    // Add illustration style keywords
-    if (lowerDesc.includes('illustration') || lowerDesc.includes('drawing')) {
-        matchedKeywords.push('illustration');
-        matchedCategories.add('Visual Theme');
-
-        // Check for specific styles
-        if (lowerDesc.includes('anime') || lowerDesc.includes('manga')) {
-            matchedKeywords.push('anime');
-            matchedCategories.add('Artists/Style References');
-        } else if (lowerDesc.includes('realistic') || lowerDesc.includes('photorealistic')) {
-            matchedKeywords.push('photorealistic');
-            matchedCategories.add('Visual Theme');
-        }
-    }
-
-    // Always add some quality keywords
-    matchedKeywords.push('masterpiece', 'best quality');
-    matchedCategories.add('Image Quality/Technical');
-
-    // Cara lain untuk menghapus duplikasi tanpa menggunakan Set
-    const uniqueKeywords = matchedKeywords.filter((keyword, index) => {
-        return matchedKeywords.indexOf(keyword) === index;
-    });
-
-    // Ubah Set ke Array
-    const categoryArray = Array.from(matchedCategories);
-
-    return {
-        keywords: uniqueKeywords,
-        categories: categoryArray
-    };
+    return { keywords, categories: Array.from(categories) };
 };

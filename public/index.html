@@ -10,6 +10,17 @@
     <link rel="apple-touch-icon" href="%PUBLIC_URL%/logo192.png" />
     <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
     <title>ImageLexicon</title>
+    <script>
+        // Runs before the bundle parses, so the theme is correct at first paint.
+        // Nothing loaded from React can beat this, which is why there is no flash.
+        try {
+            var stored = localStorage.getItem('imagelexicon.theme');
+            var dark = stored === null
+                ? window.matchMedia('(prefers-color-scheme: dark)').matches
+                : stored === 'dark';
+            if (dark) document.documentElement.classList.add('dark');
+        } catch (e) { /* storage blocked: light theme is a fine default */ }
+    </script>
 </head>
 <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>
