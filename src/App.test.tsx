@@ -140,6 +140,22 @@ test('copying records the prompt in history', () => {
     expect(JSON.parse(localStorage.getItem(LIBRARY_KEY)!).history).toHaveLength(1);
 });
 
+test('adult tags are hidden by default but never deleted from an existing prompt', () => {
+    // `spread legs` is also in the SFW-named poses category, which is what a
+    // category-keyed gate would leak.
+    seedDraft([{ kind: 'tag', text: 'spread legs', weight: 1 }]);
+    render();
+
+    expect(container.textContent).toContain('Adult tags are hidden.');
+    expect(container.textContent).not.toContain('Sexual Content/Actions');
+    // Still in the prompt, still in the output, offered for removal.
+    expect(container.textContent).toContain('spread legs');
+    expect(container.textContent).toContain('Remove 1 adult tag');
+
+    clickButton('Remove 1 adult tag');
+    expect(JSON.parse(localStorage.getItem(DRAFT_KEY)!).positive).toEqual([]);
+});
+
 test('removing a chip updates the output and persists', () => {
     localStorage.setItem(
         DRAFT_KEY,

@@ -1,17 +1,25 @@
 import React from 'react';
 import { getRecommendedKeywords } from '../utils/keywordRecommender';
 import { Token } from '../utils/prompt';
+import { getTag } from '../utils/tags';
 
 interface KeywordRecommendationsProps {
     tokens: Token[];
     addText: (text: string) => void;
+    showNsfw: boolean;
 }
 
-const KeywordRecommendations: React.FC<KeywordRecommendationsProps> = ({ tokens, addText }) => {
+const KeywordRecommendations: React.FC<KeywordRecommendationsProps> = ({
+    tokens,
+    addText,
+    showNsfw
+}) => {
     const selected = tokens.filter(t => t.kind === 'tag').map(t => (t as { text: string }).text);
     if (selected.length === 0) return null;
 
-    const recommendations = getRecommendedKeywords(selected);
+    const recommendations = getRecommendedKeywords(selected).filter(
+        keyword => showNsfw || getTag(keyword)?.nsfw !== true
+    );
     if (recommendations.length === 0) return null;
 
     return (

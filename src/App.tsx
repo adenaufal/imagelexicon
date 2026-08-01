@@ -9,12 +9,17 @@ import SelectedKeywordsDisplay from './components/SelectedKeywordsDisplay';
 import Footer from './components/Footer';
 import ImportDialog from './components/ImportDialog';
 import LibraryPanel from './components/LibraryPanel';
+import TagBrowser from './components/TagBrowser';
 import { useDraft } from './hooks/useDraft';
 import { Entry, Library, PromptTarget } from './types';
 import { Token, parsePrompt, tagToken, tokenText } from './utils/prompt';
 import { sortTokensByCategory } from './utils/promptFormatter';
 import { getTag } from './utils/tags';
+import { visibleTags } from './utils/tagSearch';
+import { countUse, loadSettings, saveSettings, Settings } from './utils/settings';
 import { appendHistory, entryFromDraft, load as loadLibrary, save as saveLibrary } from './utils/library';
+import { categories as ALL_CATEGORIES } from './data/categories';
+import { NSFW_CATEGORY } from './utils/tags';
 
 const App: React.FC = () => {
     const { draft, update, replace, undo, redo, canUndo, canRedo, storageError, reset } = useDraft();
@@ -24,11 +29,32 @@ const App: React.FC = () => {
     const [importing, setImporting] = useState(false);
     const [library, setLibraryState] = useState<Library>(loadLibrary);
     const [libraryError, setLibraryError] = useState(false);
+    const [settings, setSettingsState] = useState<Settings>(loadSettings);
 
     const setLibrary = (next: Library) => {
         setLibraryState(next);
         setLibraryError(!saveLibrary(next));
     };
+
+    const setSettings = (next: Settings) => {
+        setSettingsState(next);
+        saveSettings(next);
+    };
+
+    const { showNsfw } = settings;
+    const pickerPool = visibleTags(showNsfw, draft.categories);
+    const browsePool = visibleTags(showNsfw);
+    const shownCategories = showNsfw
+        ? ALL_CATEGORIES
+        : ALL_CATEGORIES.filter(c => c !== NSFW_CATEGORY);
+
+    /** Already-picked adult tags are never deleted behind the user's back: they stay
+     *  in the prompt and are offered for removal instead. */
+    const gatedTokens = showNsfw
+        ? []
+        : [...draft.positive, ...draft.negative].filter(
+              t => t.kind === 'tag' && getTag(t.text)?.nsfw === true
+          );
 
     const draftOf = (entry: Entry) => ({
         ...draft,
@@ -59,13 +85,21 @@ const App: React.FC = () => {
     const addText = (text: string) => {
         const existing = new Set(tokens.map(tokenText));
         const fresh = parsePrompt(text).filter(token => !existing.has(tokenText(token)));
-        if (fresh.length > 0) setTokens([...tokens, ...fresh]);
+        if (fresh.length === 0) return;
+        setTokens([...tokens, ...fresh]);
+        setSettings(
+            countUse(
+                settings,
+                fresh.filter(t => t.kind === 'tag').map(t => (t as { text: string }).text)
+            )
+        );
     };
 
     const applyDescription = (keywordIds: string[], categories: string[]) => {
+        const allowed = keywordIds.filter(id => showNsfw || getTag(id)?.nsfw !== true);
         update({
-            positive: keywordIds.map(id => tagToken(getTag(id)?.label ?? id)),
-            categories
+            positive: allowed.map(id => tagToken(getTag(id)?.label ?? id)),
+            categories: categories.filter(c => shownCategories.includes(c))
         });
     };
 
@@ -153,10 +187,63 @@ const App: React.FC = () => {
                             />
                         </div>
 
+                        <div className="mb-4 flex flex-wrap items-center gap-2">
+                            <label className="flex items-center gap-2 text-sm">
+                                <input
+                                    type="checkbox"
+                                    checked={showNsfw}
+                                    onChange={e =>
+                                        setSettings({ ...settings, showNsfw: e.target.checked })
+                                    }
+                                    className="min-w-[16px] min-h-[16px]"
+                                />
+                                {/* A permanent label rather than a first-run hint: no second
+                                    persisted flag, and it still answers the question on the
+                                    four-hundredth run when you have forgotten why a category
+                                    is missing. */}
+                                Show adult tags
+                            </label>
+                            {!showNsfw && (
+                                <span className="text-sm text-gray-600">
+                                    Adult tags are hidden.
+                                </span>
+                            )}
+                        </div>
+
+                        {gatedTokens.length > 0 && (
+                            <div className="mb-4 p-3 rounded-md bg-amber-100 text-amber-900 text-sm flex flex-wrap items-center gap-2">
+                                <span>
+                                    This prompt contains {gatedTokens.length} adult tag
+                                    {gatedTokens.length === 1 ? '' : 's'}, kept as you chose them.
+                                </span>
+                                <button
+                                    onClick={() => {
+                                        const clean = (list: Token[]) =>
+                                            list.filter(
+                                                t =>
+                                                    !(
+                                                        t.kind === 'tag' &&
+                                                        getTag(t.text)?.nsfw === true
+                                                    )
+                                            );
+                                        update({
+                                            positive: clean(draft.positive),
+                                            negative: clean(draft.negative)
+                                        });
+                                    }}
+                                    className="underline font-medium"
+                                >
+                                    Remove {gatedTokens.length} adult tag
+                                    {gatedTokens.length === 1 ? '' : 's'}
+                                </button>
+                            </div>
+                        )}
+
                         <div className="mb-4">
                             <CategorySelector
                                 selectedCategories={draft.categories}
                                 setSelectedCategories={categories => update({ categories })}
+                                categories={shownCategories}
                             />
                         </div>
 
@@ -164,9 +251,18 @@ const App: React.FC = () => {
                             <KeywordSelector
                                 tokens={tokens}
                                 setTokens={setTokens}
-                                selectedCategories={draft.categories}
+                                pool={pickerPool}
+                                usage={settings.usage}
                             />
-                            <KeywordRecommendations tokens={tokens} addText={addText} />
+                            <KeywordRecommendations
+                                tokens={tokens}
+                                addText={addText}
+                                showNsfw={showNsfw}
+                            />
+                        </div>
+
+                        <div className="mb-4">
+                            <TagBrowser pool={browsePool} onAdd={addText} />
                         </div>
 
                         <div className="mb-4">
