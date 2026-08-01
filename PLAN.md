@@ -1,7 +1,7 @@
 # ImageLexicon — implementation plan
 
-**Status:** Phases 0, 1 and 2 built on `feat/prompt-engine`. 58 tests across 8 suites green,
-`tsc --noEmit` exits 0, `npm run build` compiles with no warnings. Next: Phase 3.
+**Status:** Phases 0–3 built on `feat/prompt-engine`. 82 tests across 10 suites green,
+`tsc --noEmit` exits 0, `npm run build` compiles with no warnings. Next: Phase 4.
 
 
 **Thesis.** Make the prompt a parsed `Token[]` that lives in one persisted, undoable draft.

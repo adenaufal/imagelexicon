@@ -1,20 +1,28 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Draft } from '../types';
-import { serializePrompt } from '../utils/prompt';
+import { Draft, ModelId } from '../types';
+import { serializePrompt, Token } from '../utils/prompt';
 import { toA1111 } from '../utils/a1111';
+import { encodeDraft } from '../utils/share';
+import { MODEL_IDS, MODEL_PROFILES, contradictions, hasPreamble, scoreTags, togglePreamble } from '../data/models';
 
 interface PromptDisplayProps {
     draft: Draft;
+    update: (patch: Partial<Draft>) => void;
     onSort: () => void;
 }
 
-const PromptDisplay: React.FC<PromptDisplayProps> = ({ draft, onSort }) => {
+const PromptDisplay: React.FC<PromptDisplayProps> = ({ draft, update, onSort }) => {
     const [status, setStatus] = useState('');
     const positiveRef = useRef<HTMLDivElement>(null);
     const negativeRef = useRef<HTMLDivElement>(null);
 
     const positive = useMemo(() => serializePrompt(draft.positive), [draft.positive]);
     const negative = useMemo(() => serializePrompt(draft.negative), [draft.negative]);
+
+    const profile = MODEL_PROFILES[draft.model];
+    const preambleOn = hasPreamble(draft.positive, profile.qualityPreamble);
+    const strayScores = draft.model === 'pony' ? [] : scoreTags(draft.positive);
+    const bothWays = contradictions(draft.positive, draft.negative);
 
     /**
      * server.js serves plain http, and navigator.clipboard is undefined on any
@@ -44,10 +52,67 @@ const PromptDisplay: React.FC<PromptDisplayProps> = ({ draft, onSort }) => {
         window.setTimeout(() => setStatus(''), 3000);
     };
 
+    const shareLink = () =>
+        `${window.location.origin}${window.location.pathname}?${encodeDraft(draft)}`;
+
+    const removeScores = () => {
+        const keep = (tokens: Token[]) =>
+            tokens.filter(t => !(t.kind === 'tag' && /^score_\d/.test(t.text)));
+        update({ positive: keep(draft.positive) });
+    };
+
     const empty = draft.positive.length === 0 && draft.negative.length === 0;
 
     return (
         <div className="mb-4">
+            <div className="flex flex-wrap items-end gap-3 mb-4">
+                <div>
+                    <label htmlFor="model" className="block text-sm font-medium text-gray-700 mb-1">
+                        Model family
+                    </label>
+                    <select
+                        id="model"
+                        value={draft.model}
+                        onChange={e => update({ model: e.target.value as ModelId })}
+                        className="border border-gray-300 rounded-md px-3 py-2 text-sm bg-white"
+                    >
+                        {MODEL_IDS.map(id => (
+                            <option key={id} value={id}>
+                                {MODEL_PROFILES[id].label}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+                <button
+                    onClick={() =>
+                        update({ positive: togglePreamble(draft.positive, profile.qualityPreamble) })
+                    }
+                    className="border border-gray-300 px-3 py-2 rounded-md text-sm hover:bg-gray-50"
+                >
+                    {preambleOn ? 'Remove' : 'Add'} quality tags ({profile.qualityPreamble.join(', ')})
+                </button>
+            </div>
+
+            {strayScores.length > 0 && (
+                <div className="mb-3 p-3 rounded-md bg-amber-100 text-amber-900 text-sm flex flex-wrap items-center gap-2">
+                    <span>
+                        {strayScores.join(', ')} {strayScores.length === 1 ? 'is a' : 'are'} Pony
+                        score tag{strayScores.length === 1 ? '' : 's'}, but this prompt targets{' '}
+                        {profile.label}.
+                    </span>
+                    <button onClick={removeScores} className="underline font-medium">
+                        Remove score tags
+                    </button>
+                </div>
+            )}
+
+            {bothWays.length > 0 && (
+                <div className="mb-3 p-3 rounded-md bg-amber-100 text-amber-900 text-sm">
+                    {bothWays.join(', ')} {bothWays.length === 1 ? 'is' : 'are'} in both the positive
+                    and negative prompt, which cancels out.
+                </div>
+            )}
+
             <div className="flex items-center justify-between mb-1">
                 <span className="block text-sm font-medium text-gray-700">Generated Prompt</span>
                 <span aria-live="polite" className="text-sm text-green-700 min-h-[1.25rem]">
@@ -78,7 +143,9 @@ const PromptDisplay: React.FC<PromptDisplayProps> = ({ draft, onSort }) => {
 
                     {draft.negative.length > 0 && (
                         <div className="relative mb-3">
-                            <div className="text-sm font-medium text-gray-700 mb-1">Negative prompt</div>
+                            <div className="text-sm font-medium text-gray-700 mb-1">
+                                Negative prompt
+                            </div>
                             <div
                                 ref={negativeRef}
                                 className="p-4 pr-24 bg-gray-100 rounded-md break-words"
@@ -100,6 +167,12 @@ const PromptDisplay: React.FC<PromptDisplayProps> = ({ draft, onSort }) => {
                             className="bg-green-700 text-white px-3 py-2 rounded-md text-sm hover:bg-green-800"
                         >
                             Copy for A1111
+                        </button>
+                        <button
+                            onClick={() => copy(shareLink(), null)}
+                            className="border border-gray-300 px-3 py-2 rounded-md text-sm hover:bg-gray-50"
+                        >
+                            Copy share link
                         </button>
                         <button
                             onClick={onSort}

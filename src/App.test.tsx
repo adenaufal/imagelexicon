@@ -1,6 +1,5 @@
-import React from 'react';
+import React, { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
-import { act } from 'react-dom/test-utils';
 import App from './App';
 import { DRAFT_KEY } from './hooks/useDraft';
 
@@ -18,6 +17,7 @@ let root: Root;
 
 beforeEach(() => {
     localStorage.clear();
+    window.history.replaceState(null, '', '/');
     container = document.createElement('div');
     document.body.appendChild(container);
 });
@@ -65,6 +65,26 @@ test('a corrupt payload renders the empty app instead of white-screening', () =>
     localStorage.setItem(DRAFT_KEY, '{oops');
     expect(render).not.toThrow();
     expect(container.textContent).toContain('ImageLexicon');
+});
+
+test('a share link wins over stored state, then clears itself from the URL', () => {
+    localStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({
+            positive: [{ kind: 'tag', text: 'stored tag', weight: 1 }],
+            negative: [],
+            categories: [],
+            model: 'sdxl',
+            params: '',
+        })
+    );
+    window.history.replaceState(null, '', '/?p=1girl%2C+%28white+hair%3A1.2%29&m=pony');
+    render();
+
+    expect(container.textContent).toContain('1girl, (white hair:1.2)');
+    expect(container.textContent).not.toContain('stored tag');
+    // Cleared so a later reload does not clobber whatever was edited since.
+    expect(window.location.search).toBe('');
 });
 
 test('removing a chip updates the output and persists', () => {

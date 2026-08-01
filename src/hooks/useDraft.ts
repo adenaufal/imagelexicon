@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import { Draft, EMPTY_DRAFT, ModelId } from '../types';
 import { Token } from '../utils/prompt';
+import { decodeDraft } from '../utils/share';
+import { MAX_IMPORT_BYTES } from '../utils/a1111';
 
 export const DRAFT_KEY = 'imagelexicon.draft.v1';
 export const LIBRARY_KEY = 'imagelexicon.library.v1';
@@ -85,7 +87,15 @@ const reducer = (state: History, action: Action): History => {
     }
 };
 
-const init = (): History => ({ past: [], present: loadDraft(), future: [] });
+/**
+ * A share link wins over the stored draft, exactly once. The URL is cleared straight
+ * after so a later reload does not clobber whatever the user has since edited.
+ */
+const init = (): History => {
+    const search = window.location.search;
+    const shared = search.length <= MAX_IMPORT_BYTES ? decodeDraft(search) : null;
+    return { past: [], present: shared ?? loadDraft(), future: [] };
+};
 
 /** Ctrl+Z inside a text field should undo the text, not the prompt. */
 const isTextEntry = (target: EventTarget | null): boolean => {
@@ -109,6 +119,12 @@ export const useDraft = () => {
             setStorageError(true);
         }
     }, [draft]);
+
+    useEffect(() => {
+        if (window.location.search !== '') {
+            window.history.replaceState(null, '', window.location.pathname);
+        }
+    }, []);
 
     const update = useCallback((patch: Partial<Draft>) => dispatch({ type: 'update', patch }), []);
     const replace = useCallback((next: Draft) => dispatch({ type: 'replace', draft: next }), []);

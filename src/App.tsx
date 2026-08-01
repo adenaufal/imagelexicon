@@ -7,6 +7,7 @@ import DescriptionInput from './components/DescriptionInput';
 import KeywordRecommendations from './components/KeywordRecommendations';
 import SelectedKeywordsDisplay from './components/SelectedKeywordsDisplay';
 import Footer from './components/Footer';
+import ImportDialog from './components/ImportDialog';
 import { useDraft } from './hooks/useDraft';
 import { PromptTarget } from './types';
 import { Token, parsePrompt, tagToken, tokenText } from './utils/prompt';
@@ -14,10 +15,11 @@ import { sortTokensByCategory } from './utils/promptFormatter';
 import { getTag } from './utils/tags';
 
 const App: React.FC = () => {
-    const { draft, update, undo, redo, canUndo, canRedo, storageError, reset } = useDraft();
+    const { draft, update, replace, undo, redo, canUndo, canRedo, storageError, reset } = useDraft();
     // Ephemeral UI state stays out of the draft: putting it in would make every toggle
     // an undo entry and persist it to localStorage.
     const [target, setTarget] = useState<PromptTarget>('positive');
+    const [importing, setImporting] = useState(false);
 
     const tokens = draft[target];
     const setTokens = (next: Token[]) => update({ [target]: next });
@@ -48,6 +50,12 @@ const App: React.FC = () => {
                     <div className="flex items-center justify-between mb-8">
                         <h1 className="text-3xl font-bold">ImageLexicon</h1>
                         <div className="flex gap-2">
+                            <button
+                                onClick={() => setImporting(true)}
+                                className="border border-gray-300 px-3 py-1 rounded-md text-sm hover:bg-white"
+                            >
+                                Import
+                            </button>
                             <button
                                 onClick={undo}
                                 disabled={!canUndo}
@@ -142,11 +150,21 @@ const App: React.FC = () => {
                         </h2>
                         <PromptDisplay
                             draft={draft}
+                            update={update}
                             onSort={() => setTokens(sortTokensByCategory(tokens))}
                         />
                     </div>
                 </div>
             </div>
+
+            <ImportDialog
+                open={importing}
+                onClose={() => setImporting(false)}
+                onImport={result =>
+                    // One undoable step: Ctrl+Z takes the whole import back.
+                    replace({ ...draft, ...result })
+                }
+            />
 
             <Footer />
         </div>
