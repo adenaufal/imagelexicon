@@ -1,0 +1,94 @@
+import React from 'react';
+import { createRoot, Root } from 'react-dom/client';
+import { act } from 'react-dom/test-utils';
+import App from './App';
+import { DRAFT_KEY } from './hooks/useDraft';
+
+// A render smoke test, not a UI test suite. Phase 2 rewired eight components onto a
+// new state shape; tsc proves the types line up but not that the tree mounts.
+
+declare global {
+    // eslint-disable-next-line no-var
+    var IS_REACT_ACT_ENVIRONMENT: boolean;
+}
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+let container: HTMLDivElement;
+let root: Root;
+
+beforeEach(() => {
+    localStorage.clear();
+    container = document.createElement('div');
+    document.body.appendChild(container);
+});
+
+afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+});
+
+const render = () => {
+    root = createRoot(container);
+    act(() => root.render(<App />));
+};
+
+test('the app mounts with an empty draft', () => {
+    render();
+    expect(container.textContent).toContain('ImageLexicon');
+    expect(container.textContent).toContain('Your prompt appears here as you build it');
+});
+
+test('a persisted draft is restored and rendered as chips', () => {
+    localStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({
+            positive: [
+                { kind: 'tag', text: 'nanashi (nlo)', weight: 1.2 },
+                { kind: 'lora', name: 'add_detail', weight: 0.6 },
+            ],
+            negative: [{ kind: 'tag', text: 'blurry', weight: 1 }],
+            categories: [],
+            model: 'sdxl',
+            params: '',
+        })
+    );
+    render();
+
+    // The chip shows the readable label, and the output re-escapes it.
+    expect(container.querySelector('[aria-label="Remove nanashi (nlo)"]')).not.toBeNull();
+    expect(container.textContent).toContain('(nanashi \\(nlo\\):1.2)');
+    expect(container.textContent).toContain('<lora:add_detail:0.6>');
+    expect(container.textContent).toContain('Negative prompt');
+});
+
+test('a corrupt payload renders the empty app instead of white-screening', () => {
+    localStorage.setItem(DRAFT_KEY, '{oops');
+    expect(render).not.toThrow();
+    expect(container.textContent).toContain('ImageLexicon');
+});
+
+test('removing a chip updates the output and persists', () => {
+    localStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({
+            positive: [
+                { kind: 'tag', text: '1girl', weight: 1 },
+                { kind: 'tag', text: 'white hair', weight: 1 },
+            ],
+            negative: [],
+            categories: [],
+            model: 'sdxl',
+            params: '',
+        })
+    );
+    render();
+    expect(container.textContent).toContain('1girl, white hair');
+
+    const remove = container.querySelector<HTMLButtonElement>('[aria-label="Remove 1girl"]')!;
+    act(() => {
+        remove.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+
+    expect(container.textContent).not.toContain('1girl, white hair');
+    expect(JSON.parse(localStorage.getItem(DRAFT_KEY)!).positive).toHaveLength(1);
+});

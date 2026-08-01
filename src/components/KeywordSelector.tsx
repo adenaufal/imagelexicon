@@ -1,40 +1,55 @@
 import React from 'react';
 import Select from 'react-select';
-import { wordList } from '../data/wordList';
+import { TAGS } from '../utils/tags';
+import { Token, tagToken } from '../utils/prompt';
 
 interface KeywordSelectorProps {
-    selectedKeywords: string[];
-    setSelectedKeywords: (keywords: string[]) => void;
+    tokens: Token[];
+    setTokens: (tokens: Token[]) => void;
     selectedCategories: string[];
 }
 
+type Option = { value: string; label: string };
+
 const KeywordSelector: React.FC<KeywordSelectorProps> = ({
-    selectedKeywords,
-    setSelectedKeywords,
+    tokens,
+    setTokens,
     selectedCategories
 }) => {
-    // Only show keywords from selected categories or all if none selected
-    const availableKeywords = selectedCategories.length === 0
-        ? Object.values(wordList).flat()
-        : selectedCategories.flatMap(category => wordList[category] || []);
+    // Options carry the readable label, so `nanashi \(nlo\)` shows as `nanashi (nlo)`
+    // and matches the token text directly — no conversion at the boundary.
+    const options: Option[] = (selectedCategories.length === 0
+        ? TAGS
+        : TAGS.filter(tag => tag.categories.some(c => selectedCategories.includes(c)))
+    ).map(tag => ({ value: tag.label, label: tag.label }));
 
-    const options = availableKeywords.map(keyword => ({
-        value: keyword,
-        label: keyword
-    }));
+    const value: Option[] = tokens
+        .filter(token => token.kind === 'tag')
+        .map(token => ({ value: (token as { text: string }).text, label: (token as { text: string }).text }));
+
+    const onChange = (selected: readonly Option[]) => {
+        // Rebuild from the selection, but keep the existing token for anything still
+        // selected so its weight survives a change here.
+        const existing = new Map(
+            tokens.filter(t => t.kind === 'tag').map(t => [(t as { text: string }).text, t])
+        );
+        const rebuilt = selected.map(option => existing.get(option.value) ?? tagToken(option.value));
+        // Non-tag tokens (LoRA, BREAK) are not represented in this control, so they
+        // are preserved rather than dropped by a change to it.
+        setTokens([...rebuilt, ...tokens.filter(t => t.kind !== 'tag')]);
+    };
 
     return (
         <div className="mb-4">
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="keyword-select" className="block text-sm font-medium text-gray-700 mb-1">
                 Select Keywords
             </label>
             <Select
+                inputId="keyword-select"
                 isMulti
                 options={options}
-                value={selectedKeywords.map(k => ({ value: k, label: k }))}
-                onChange={(selected) =>
-                    setSelectedKeywords(selected.map(option => option.value))
-                }
+                value={value}
+                onChange={onChange}
                 className="basic-multi-select"
                 classNamePrefix="select"
             />

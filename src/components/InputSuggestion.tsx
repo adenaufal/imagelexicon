@@ -1,77 +1,46 @@
-import React, { useState, useEffect } from 'react';
-import { wordList } from '../data/wordList';
+import React, { useState } from 'react';
 
 interface InputSuggestionProps {
-    addKeyword: (keyword: string) => void;
+    addText: (text: string) => void;
 }
 
-const InputSuggestion: React.FC<InputSuggestionProps> = ({ addKeyword }) => {
+/**
+ * Free-text entry, routed through the prompt parser by the caller. That is what makes
+ * `<lora:add_detail:0.6>`, `(tag:1.2)` and any term outside the 2610-word corpus
+ * usable. Its own substring-suggestion list is gone — the picker does search.
+ */
+const InputSuggestion: React.FC<InputSuggestionProps> = ({ addText }) => {
     const [input, setInput] = useState('');
-    const [suggestions, setSuggestions] = useState<string[]>([]);
-    const allKeywords = Object.values(wordList).flat();
-
-    useEffect(() => {
-        if (input.length > 1) {
-            const filtered = allKeywords.filter(
-                keyword => keyword.toLowerCase().includes(input.toLowerCase())
-            ).slice(0, 5);
-            setSuggestions(filtered);
-        } else {
-            setSuggestions([]);
-        }
-    }, [input]);
-
-    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        setInput(e.target.value);
-    };
-
-    const handleSuggestionClick = (suggestion: string) => {
-        addKeyword(suggestion);
-        setInput('');
-        setSuggestions([]);
-    };
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        if (input.trim() !== '') {
-            addKeyword(input.trim());
-            setInput('');
-        }
+        const value = input.trim();
+        if (value === '') return;
+        addText(value);
+        setInput('');
     };
 
     return (
-        <div className="mb-4 relative">
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-                Add Custom Keywords
+        <div className="mb-4">
+            <label htmlFor="custom-keyword" className="block text-sm font-medium text-gray-700 mb-1">
+                Add Custom Keywords, Weights or LoRA
             </label>
             <form onSubmit={handleSubmit} className="flex">
                 <input
+                    id="custom-keyword"
                     type="text"
                     value={input}
-                    onChange={handleInputChange}
+                    onChange={e => setInput(e.target.value)}
                     className="flex-grow px-3 py-2 border border-gray-300 rounded-l-md"
-                    placeholder="Type to add or search..."
+                    placeholder="e.g. blurry, (detailed:1.3), <lora:add_detail:0.6>"
                 />
                 <button
                     type="submit"
-                    className="bg-blue-500 text-white px-4 py-2 rounded-r-md hover:bg-blue-600"
+                    className="bg-blue-600 text-white px-4 py-2 rounded-r-md hover:bg-blue-700"
                 >
                     Add
                 </button>
             </form>
-            {suggestions.length > 0 && (
-                <div className="absolute z-10 w-full bg-white mt-1 border border-gray-300 rounded-md shadow-lg">
-                    {suggestions.map((suggestion, index) => (
-                        <div
-                            key={index}
-                            className="px-3 py-2 hover:bg-gray-100 cursor-pointer"
-                            onClick={() => handleSuggestionClick(suggestion)}
-                        >
-                            {suggestion}
-                        </div>
-                    ))}
-                </div>
-            )}
         </div>
     );
 };
