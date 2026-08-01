@@ -4,6 +4,7 @@ import { serializePrompt, Token } from '../utils/prompt';
 import { toA1111 } from '../utils/a1111';
 import { encodeDraft } from '../utils/share';
 import { MODEL_IDS, MODEL_PROFILES, contradictions, hasPreamble, scoreTags, togglePreamble } from '../data/models';
+import { SOFT_LIMIT, approxTokens } from '../utils/tokenCount';
 
 interface PromptDisplayProps {
     draft: Draft;
@@ -21,6 +22,7 @@ const PromptDisplay: React.FC<PromptDisplayProps> = ({ draft, update, onSort, on
 
     const positive = useMemo(() => serializePrompt(draft.positive), [draft.positive]);
     const negative = useMemo(() => serializePrompt(draft.negative), [draft.negative]);
+    const tokenCount = useMemo(() => approxTokens(positive), [positive]);
 
     const profile = MODEL_PROFILES[draft.model];
     const preambleOn = hasPreamble(draft.positive, profile.qualityPreamble);
@@ -117,11 +119,21 @@ const PromptDisplay: React.FC<PromptDisplayProps> = ({ draft, update, onSort, on
                 </div>
             )}
 
-            <div className="flex items-center justify-between mb-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                 <span className="block text-sm font-medium text-gray-700">Generated Prompt</span>
-                <span aria-live="polite" className="text-sm text-green-700 min-h-[1.25rem]">
-                    {status}
-                </span>
+                <div className="flex items-center gap-3">
+                    <span
+                        className={`text-sm ${
+                            tokenCount > SOFT_LIMIT ? 'text-amber-700 font-medium' : 'text-gray-600'
+                        }`}
+                    >
+                        ~{tokenCount}/{SOFT_LIMIT} tokens
+                        {tokenCount > SOFT_LIMIT && ' — spills into a second CLIP chunk'}
+                    </span>
+                    <span aria-live="polite" className="text-sm text-green-700 min-h-[1.25rem]">
+                        {status}
+                    </span>
+                </div>
             </div>
 
             {empty ? (
@@ -183,6 +195,16 @@ const PromptDisplay: React.FC<PromptDisplayProps> = ({ draft, update, onSort, on
                             className="border border-gray-300 px-3 py-2 rounded-md text-sm hover:bg-gray-50"
                         >
                             Sort by category
+                        </button>
+                        {/* One button, not one per chip: BREAK is used at most twice in a
+                            60-tag prompt, and the chips' arrows move it into place. */}
+                        <button
+                            onClick={() =>
+                                update({ positive: [...draft.positive, { kind: 'break' }] })
+                            }
+                            className="border border-gray-300 px-3 py-2 rounded-md text-sm hover:bg-gray-50"
+                        >
+                            Add BREAK
                         </button>
                     </div>
                 </>

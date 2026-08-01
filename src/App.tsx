@@ -10,6 +10,7 @@ import Footer from './components/Footer';
 import ImportDialog from './components/ImportDialog';
 import LibraryPanel from './components/LibraryPanel';
 import TagBrowser from './components/TagBrowser';
+import ThemeToggle from './components/ThemeToggle';
 import { useDraft } from './hooks/useDraft';
 import { Entry, Library, PromptTarget } from './types';
 import { Token, parsePrompt, tagToken, tokenText } from './utils/prompt';
@@ -113,7 +114,8 @@ const App: React.FC = () => {
                 <div className="max-w-5xl mx-auto px-4">
                     <div className="flex items-center justify-between mb-8">
                         <h1 className="text-3xl font-bold">ImageLexicon</h1>
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
+                            <ThemeToggle />
                             <button
                                 onClick={() => setImporting(true)}
                                 className="border border-gray-300 px-3 py-1 rounded-md text-sm hover:bg-white"

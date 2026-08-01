@@ -13,3 +13,111 @@ body {
 code {
     font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
 }
+
+/* Every control gets a visible keyboard focus ring. Tailwind's preflight removes the
+   browser default, and nothing had replaced it. */
+:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}
+
+.dark :focus-visible {
+    outline-color: #93c5fd;
+}
+
+/* Screen-reader-only labels for inputs whose purpose is clear visually. */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+}
+
+/*
+ * Dark theme.
+ *
+ * ponytail: this remaps the handful of surface utilities the app actually uses
+ * rather than adding a `dark:` variant to every element. One place to edit, and it
+ * cannot miss an element and leave it white-on-white — which is the failure mode a
+ * per-element approach has and no test can catch. If the palette ever needs to differ
+ * per component, move that component to explicit `dark:` classes; the rules below
+ * only apply where the utility is used.
+ */
+.dark body {
+    background-color: #0f172a;
+}
+
+.dark {
+    color-scheme: dark;
+}
+
+.dark .bg-gray-50 { background-color: #0f172a; }
+.dark .bg-white { background-color: #1e293b; }
+.dark .bg-gray-100 { background-color: #0b1220; }
+.dark .bg-blue-50 { background-color: #172554; }
+
+.dark .text-gray-800,
+.dark .text-gray-700 { color: #e2e8f0; }
+.dark .text-gray-600 { color: #a8b6c9; }
+
+.dark .border-gray-200 { border-color: #334155; }
+.dark .border-gray-300 { border-color: #475569; }
+
+.dark .hover\:bg-white:hover { background-color: #334155; }
+.dark .hover\:bg-gray-50:hover { background-color: #334155; }
+.dark .hover\:bg-gray-100:hover { background-color: #1e293b; }
+.dark .bg-gray-100.hover\:bg-gray-200:hover { background-color: #1e293b; }
+
+.dark input,
+.dark textarea,
+.dark select {
+    background-color: #0b1220;
+    color: #e2e8f0;
+}
+
+.dark dialog {
+    background-color: #1e293b;
+    color: #e2e8f0;
+}
+
+/*
+ * react-select injects its own emotion styles, so Tailwind classes on ancestors do
+ * not reach the control, the menu or the input text. classNamePrefix="select" gives
+ * these hooks. Without them the app's two most-used controls stay white in dark mode.
+ */
+.dark .select__control {
+    background-color: #0b1220;
+    border-color: #475569;
+}
+
+.dark .select__menu {
+    background-color: #1e293b;
+    color: #e2e8f0;
+}
+
+.dark .select__option--is-focused {
+    background-color: #334155;
+}
+
+.dark .select__option--is-selected {
+    background-color: #4338ca;
+}
+
+.dark .select__input-container,
+.dark .select__placeholder,
+.dark .select__single-value {
+    color: #e2e8f0;
+}
+
+.dark .select__multi-value {
+    background-color: #334155;
+}
+
+.dark .select__multi-value__label {
+    color: #e2e8f0;
+}

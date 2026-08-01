@@ -1,11 +1,21 @@
 # ImageLexicon — implementation plan
 
-**Status:** Phases 0–5 built on `feat/prompt-engine`. 107 tests across 12 suites green,
-`tsc --noEmit` exits 0, `npm run build` compiles with no warnings. Next: Phase 6.
+**Status: all six phases built** on `feat/prompt-engine`. 112 tests across 13 suites green,
+`tsc --noEmit` exits 0, `npm run build` compiles with no warnings.
 
-*Deviation in 4.2:* the library is its own card rather than a tab. The plan said "a tab toggle,
-not a route" to rule out react-router; a plain always-visible card rules it out with one less
-piece of state.
+**Not verified in a real browser.** Playwright has no Chrome installed on this machine, so
+everything below is covered by jsdom render tests and unit tests only. The three things that
+genuinely need a browser: dark mode at first paint, the `<dialog>` focus trap and PNG drag-drop,
+and `content-visibility` on the artist list. Run `npx playwright install chrome` to check them.
+
+*Deviations from the plan as written:*
+
+- **4.2** — the library is its own card rather than a tab. The plan said "a tab toggle, not a
+  route" to rule out react-router; an always-visible card rules it out with one less piece of state.
+- **6.1** — dark mode remaps the handful of surface utilities under `.dark` in `index.css`
+  instead of adding a `dark:` variant to every element. The plan's own risk list flagged
+  "one missed element renders white-on-white, and no test can catch this"; remapping the utility
+  removes the possibility of a miss rather than relying on a manual sweep to find one.
 
 
 **Thesis.** Make the prompt a parsed `Token[]` that lives in one persisted, undoable draft.
