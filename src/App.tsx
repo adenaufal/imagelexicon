@@ -8,11 +8,13 @@ import KeywordRecommendations from './components/KeywordRecommendations';
 import SelectedKeywordsDisplay from './components/SelectedKeywordsDisplay';
 import Footer from './components/Footer';
 import ImportDialog from './components/ImportDialog';
+import LibraryPanel from './components/LibraryPanel';
 import { useDraft } from './hooks/useDraft';
-import { PromptTarget } from './types';
+import { Entry, Library, PromptTarget } from './types';
 import { Token, parsePrompt, tagToken, tokenText } from './utils/prompt';
 import { sortTokensByCategory } from './utils/promptFormatter';
 import { getTag } from './utils/tags';
+import { appendHistory, entryFromDraft, load as loadLibrary, save as saveLibrary } from './utils/library';
 
 const App: React.FC = () => {
     const { draft, update, replace, undo, redo, canUndo, canRedo, storageError, reset } = useDraft();
@@ -20,6 +22,34 @@ const App: React.FC = () => {
     // an undo entry and persist it to localStorage.
     const [target, setTarget] = useState<PromptTarget>('positive');
     const [importing, setImporting] = useState(false);
+    const [library, setLibraryState] = useState<Library>(loadLibrary);
+    const [libraryError, setLibraryError] = useState(false);
+
+    const setLibrary = (next: Library) => {
+        setLibraryState(next);
+        setLibraryError(!saveLibrary(next));
+    };
+
+    const draftOf = (entry: Entry) => ({
+        ...draft,
+        positive: entry.positive,
+        negative: entry.negative,
+        model: entry.model,
+        params: entry.params
+    });
+
+    /** Merging an entry into the current draft is also the whole preset feature — no
+     *  second store, no separate concept. */
+    const appendEntry = (entry: Entry) => {
+        const merge = (current: Token[], incoming: Token[]) => {
+            const seen = new Set(current.map(tokenText));
+            return [...current, ...incoming.filter(t => !seen.has(tokenText(t)))];
+        };
+        update({
+            positive: merge(draft.positive, entry.positive),
+            negative: merge(draft.negative, entry.negative)
+        });
+    };
 
     const tokens = draft[target];
     const setTokens = (next: Token[]) => update({ [target]: next });
@@ -152,8 +182,35 @@ const App: React.FC = () => {
                             draft={draft}
                             update={update}
                             onSort={() => setTokens(sortTokensByCategory(tokens))}
+                            onCopied={() => setLibrary(appendHistory(library, entryFromDraft(draft)))}
                         />
                     </div>
+
+                    <LibraryPanel
+                        library={library}
+                        canSave={draft.positive.length > 0 || draft.negative.length > 0}
+                        error={libraryError}
+                        saveCurrent={name =>
+                            setLibrary({
+                                ...library,
+                                saved: [entryFromDraft(draft, name || 'Untitled'), ...library.saved]
+                            })
+                        }
+                        promote={entry =>
+                            setLibrary({
+                                ...library,
+                                saved: [{ ...entry, name: entry.name ?? 'Untitled' }, ...library.saved]
+                            })
+                        }
+                        load={entry => replace(draftOf(entry))}
+                        append={appendEntry}
+                        remove={entry =>
+                            setLibrary({
+                                ...library,
+                                saved: library.saved.filter(e => e.id !== entry.id)
+                            })
+                        }
+                    />
                 </div>
             </div>
 

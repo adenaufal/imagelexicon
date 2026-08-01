@@ -9,9 +9,12 @@ interface PromptDisplayProps {
     draft: Draft;
     update: (patch: Partial<Draft>) => void;
     onSort: () => void;
+    /** Copy is the terminal action of a session, so it is the one deterministic point
+     *  worth recording. No debounce, no half-finished intermediate states. */
+    onCopied: () => void;
 }
 
-const PromptDisplay: React.FC<PromptDisplayProps> = ({ draft, update, onSort }) => {
+const PromptDisplay: React.FC<PromptDisplayProps> = ({ draft, update, onSort, onCopied }) => {
     const [status, setStatus] = useState('');
     const positiveRef = useRef<HTMLDivElement>(null);
     const negativeRef = useRef<HTMLDivElement>(null);
@@ -29,8 +32,9 @@ const PromptDisplay: React.FC<PromptDisplayProps> = ({ draft, update, onSort }) 
      * non-localhost address in a non-secure context. Without the fallback, Copy — the
      * last action of every session — fails silently on a LAN address.
      */
-    const copy = async (text: string, node: HTMLElement | null) => {
+    const copy = async (text: string, node: HTMLElement | null, record = false) => {
         if (text === '') return;
+        if (record) onCopied();
         if (navigator.clipboard?.writeText) {
             try {
                 await navigator.clipboard.writeText(text);
@@ -134,7 +138,7 @@ const PromptDisplay: React.FC<PromptDisplayProps> = ({ draft, update, onSort }) 
                             {positive}
                         </div>
                         <button
-                            onClick={() => copy(positive, positiveRef.current)}
+                            onClick={() => copy(positive, positiveRef.current, true)}
                             className="absolute top-2 right-2 bg-blue-600 text-white px-2 py-1 rounded-md text-sm hover:bg-blue-700"
                         >
                             Copy
@@ -163,7 +167,7 @@ const PromptDisplay: React.FC<PromptDisplayProps> = ({ draft, update, onSort }) 
 
                     <div className="flex flex-wrap gap-2">
                         <button
-                            onClick={() => copy(toA1111(draft), positiveRef.current)}
+                            onClick={() => copy(toA1111(draft), positiveRef.current, true)}
                             className="bg-green-700 text-white px-3 py-2 rounded-md text-sm hover:bg-green-800"
                         >
                             Copy for A1111

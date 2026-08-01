@@ -19,6 +19,24 @@ export type Draft = {
 
 export type PromptTarget = 'positive' | 'negative';
 
+/**
+ * A saved or recorded prompt. History entries are the same shape without a name, so
+ * "Save to library" is just setting one.
+ */
+export type Entry = {
+    id: string;
+    name?: string;
+    positive: Token[];
+    negative: Token[];
+    model: ModelId;
+    params: string;
+    createdAt: number;
+};
+
+export type Library = { saved: Entry[]; history: Entry[] };
+
+export const EMPTY_LIBRARY: Library = { saved: [], history: [] };
+
 export const EMPTY_DRAFT: Draft = {
     positive: [],
     negative: [],

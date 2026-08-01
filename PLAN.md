@@ -1,7 +1,11 @@
 # ImageLexicon — implementation plan
 
-**Status:** Phases 0–3 built on `feat/prompt-engine`. 82 tests across 10 suites green,
-`tsc --noEmit` exits 0, `npm run build` compiles with no warnings. Next: Phase 4.
+**Status:** Phases 0–4 built on `feat/prompt-engine`. 93 tests across 11 suites green,
+`tsc --noEmit` exits 0, `npm run build` compiles with no warnings. Next: Phase 5.
+
+*Deviation in 4.2:* the library is its own card rather than a tab. The plan said "a tab toggle,
+not a route" to rule out react-router; a plain always-visible card rules it out with one less
+piece of state.
 
 
 **Thesis.** Make the prompt a parsed `Token[]` that lives in one persisted, undoable draft.

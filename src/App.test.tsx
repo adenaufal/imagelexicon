@@ -1,7 +1,7 @@
 import React, { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import App from './App';
-import { DRAFT_KEY } from './hooks/useDraft';
+import { DRAFT_KEY, LIBRARY_KEY } from './hooks/useDraft';
 
 // A render smoke test, not a UI test suite. Phase 2 rewired eight components onto a
 // new state shape; tsc proves the types line up but not that the tree mounts.
@@ -85,6 +85,59 @@ test('a share link wins over stored state, then clears itself from the URL', () 
     expect(container.textContent).not.toContain('stored tag');
     // Cleared so a later reload does not clobber whatever was edited since.
     expect(window.location.search).toBe('');
+});
+
+const seedDraft = (positive: unknown[], negative: unknown[] = []) =>
+    localStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({ positive, negative, categories: [], model: 'sdxl', params: '' })
+    );
+
+const clickButton = (label: string) => {
+    const button = Array.from(container.querySelectorAll('button')).find(
+        b => b.textContent === label
+    )!;
+    act(() => {
+        button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+};
+
+test('a saved entry loads back into the prompt', () => {
+    localStorage.setItem(
+        LIBRARY_KEY,
+        JSON.stringify({
+            saved: [
+                {
+                    id: 'a1',
+                    name: 'night portrait',
+                    positive: [{ kind: 'tag', text: 'moonlight', weight: 1.4 }],
+                    negative: [],
+                    model: 'sdxl',
+                    params: '',
+                    createdAt: 1,
+                },
+            ],
+            history: [],
+        })
+    );
+    render();
+    expect(container.textContent).toContain('night portrait');
+
+    clickButton('Load');
+
+    expect(container.textContent).toContain('(moonlight:1.4)');
+    expect(JSON.parse(localStorage.getItem(DRAFT_KEY)!).positive).toHaveLength(1);
+});
+
+test('copying records the prompt in history', () => {
+    // jsdom has no navigator.clipboard, so this also exercises the http fallback path.
+    seedDraft([{ kind: 'tag', text: '1girl', weight: 1 }]);
+    render();
+    expect(container.textContent).toContain('Prompts are recorded here when you copy them.');
+
+    clickButton('Copy');
+
+    expect(JSON.parse(localStorage.getItem(LIBRARY_KEY)!).history).toHaveLength(1);
 });
 
 test('removing a chip updates the output and persists', () => {
