@@ -58,4 +58,4 @@ Configured for Render: `npm run build`, then `npm start` serves `build/` over Ex
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE.txt)
